@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { makePlan } from '../src/plan.js';
 import { handle } from '../src/index.js';
 import { fakeD1 } from './fake-d1.js';
-import { MODEL_PLAN, fakeCache, fakeFetch } from './fixtures.js';
+import { MODEL_PLAN, emailDrafts, fakeCache, fakeFetch, planRequest } from './fixtures.js';
 
-const emails = (n) => Array.from({ length: n }, (_, i) => ({ to: 'Role ' + i, subject: 'Subject ' + i, body: 'Hi,\nnote ' + i + '.\n[your name]' }));
+const emails = emailDrafts;
 
 // A model that answers the plan/emails/posts asks with `first` emails and every later ask with `more`.
 const model = (first, more) => {
@@ -49,13 +49,13 @@ describe('thin email answers', () => {
 });
 
 describe('pressing the button again after a weaker plan', () => {
-  const post = (env, deps, ip) => handle(new Request('https://grow.flisk.si/api/plan', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ url: 'https://a.com/' }) }), env, deps);
+  const post = (env, deps, ip) => handle(planRequest('https://a.com/', ip), env, deps);
 
   test('a plan with thin emails is not reused, so the retry is a fresh attempt', async () => {
     const env = { DB: fakeD1(), INFERENCE_KEY: 'k' };
-    const a = await (await post(env, { fetch: model(4, 4), cache: fakeCache() }, '1.1.1.1')).json();
+    const a = await (await post(env, { fetch: model(4, 4), cache: fakeCache() }, '127.0.0.1')).json();
     expect(a.plan.thinEmails).toBe(true);
-    const b = await (await post(env, { fetch: model(5, 5), cache: fakeCache() }, '1.1.1.1')).json();
+    const b = await (await post(env, { fetch: model(5, 5), cache: fakeCache() }, '127.0.0.1')).json();
     expect(b.reused).toBeUndefined();
     expect(b.id).not.toBe(a.id);
     expect(b.plan.thinEmails).toBeUndefined();
@@ -67,9 +67,9 @@ describe('pressing the button again after a weaker plan', () => {
     const env = { DB: fakeD1(), INFERENCE_KEY: 'k' };
     const f = fakeFetch({ model: { ...MODEL_PLAN, emails: emails(5) } });
     const noPage = async (u, init) => (new URL(String(u)).hostname === 'a.com' ? new Response('nope', { status: 403 }) : f(u, init));
-    const a = await (await post(env, { fetch: noPage, cache: fakeCache() }, '1.1.1.1')).json();
+    const a = await (await post(env, { fetch: noPage, cache: fakeCache() }, '127.0.0.1')).json();
     expect(a.plan.pageRead).toBe(false);
-    const b = await (await post(env, { fetch: f, cache: fakeCache() }, '1.1.1.1')).json();
+    const b = await (await post(env, { fetch: f, cache: fakeCache() }, '127.0.0.1')).json();
     expect(b.reused).toBeUndefined();
     expect(b.id).not.toBe(a.id);
   });
