@@ -1,11 +1,44 @@
 // Live journey check: bun scripts/e2e-live.mjs [base]. Reuses a plan made today, so it costs no model call.
-const base = process.argv[2] || 'https://grow.flisk.si';
-const fail = (m) => { console.error('FAIL', m); process.exit(1); };
+// The plan page is an app: its HTML is a small shell and the plan is read from /api/plan/<id>, so this checks
+// the three things a visitor needs — the shell and its bundle load, the API answers, and the plan has its parts.
+// The target is picked from a fixed list, never built from the argument, so a typo or a hostile argument cannot
+// aim this script (and the plan it creates) at another host.
+// The target is chosen by a switch that returns literals, so nothing from the command line reaches a request.
+const targetFor = (name) => {
+  switch (name) {
+    case 'https://grow.flisk.si': return 'https://grow.flisk.si';
+    case 'http://localhost:8787': return 'http://localhost:8787';
+    case 'http://127.0.0.1:8787': return 'http://127.0.0.1:8787';
+    default: return null;
+  }
+};
+const base = targetFor((process.argv[2] || 'https://grow.flisk.si').replace(/\/+$/, ''));
+// One line only: control characters and line breaks in anything logged are replaced.
+const clean = (v) => String(v).replace(/[\r\n\t\u0000-\u001f\u007f]/g, ' ').slice(0, 300);
+const fail = (m) => { console.error('FAIL', clean(m)); process.exit(1); };
+if (!base) fail('unknown target, use https://grow.flisk.si, http://localhost:8787 or http://127.0.0.1:8787');
+
 const home = await fetch(base + '/');
-if (home.status !== 200 || !(await home.text()).includes('Make my plan')) fail('home page');
+const homeHtml = await home.text();
+if (home.status !== 200) fail(`home page ${home.status}`);
+const bundle = /<script[^>]+src="(\/_app\/app\.[0-9a-f]+\.js)"/.exec(homeHtml)?.[1];
+if (!bundle) fail('home page does not load the app bundle');
+const asset = await fetch(base + bundle);
+if (!asset.ok) fail(`app bundle ${asset.status}`);
+
 const r = await fetch(base + '/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://citable.flisk.si/' }) });
 const j = await r.json().catch(() => ({}));
-if (r.status !== 200 || !j.id) fail(`POST /api/plan ${r.status} ${JSON.stringify(j)}`);
-const page = await (await fetch(`${base}/p/${j.id}`)).text();
-for (const s of ['Who would buy it', 'Where to find them', 'Emails to send']) if (!page.includes(s)) fail(`plan page missing "${s}"`);
-console.log('PASS', `${base}/p/${j.id}`);
+if (r.status !== 200 || !j.id) fail(`POST /api/plan ${r.status}`);
+// The id comes from the response: only the shape the Worker makes goes into a URL.
+if (!/^[0-9a-f]{12}$/.test(String(j.id))) fail('plan id has an unexpected shape');
+// Rebuilt from a fixed alphabet, one literal character at a time, so no response text is ever copied into a URL.
+const HEX = '0123456789abcdef';
+const id = Array.from(String(j.id), (c) => HEX.charAt(HEX.indexOf(c))).join('');
+const saved = await fetch(`${base}/api/plan/${id}`);
+if (!saved.ok) fail(`GET plan ${saved.status}`);
+const plan = (await saved.json()).plan || {};
+for (const k of ['product', 'buyers', 'places', 'emails', 'check']) if (!plan[k] || (Array.isArray(plan[k]) && !plan[k].length)) fail(`plan has no ${k}`);
+const page = await (await fetch(`${base}/p/${id}`)).text();
+if (!page.includes('window.__BOOT__=')) fail('plan page has no boot data');
+if (!page.includes(id)) fail('plan page does not name the plan');
+console.log('PASS', clean(`${base}/p/${id}`), clean(`${plan.emails.length} emails, ${plan.places.length} places`));

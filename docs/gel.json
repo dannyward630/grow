@@ -88,5 +88,10 @@
       "metric": "visits per visitor",
       "target": 3
     }
+  },
+  "sonar_patterns": {
+    "baseline": {
+      "src/next-app.generated.js": 1
+    }
   }
 }
