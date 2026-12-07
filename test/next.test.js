@@ -39,6 +39,24 @@ describe('the Astryx pages', () => {
     expect(r.headers.get('content-security-policy')).toContain("font-src 'self'");
   });
 
+  test('home metadata names the canonical page and its icon', async () => {
+    const s = setup();
+    for (const [path, url] of [['/', 'https://grow.flisk.si/'], ['/lv/', 'https://grow.flisk.si/lv/'], ['/?url=https://example.com', 'https://grow.flisk.si/'], ['/?utm_source=share', 'https://grow.flisk.si/'], ['/?url=invalid', 'https://grow.flisk.si/']]) {
+      const html = await (await s.get(path)).text();
+      expect(html).toContain(`<link rel="canonical" href="${url}">`);
+      expect(html).toContain(`<meta property="og:url" content="${url}">`);
+      expect(html).toContain('<meta property="og:image" content="https://grow.flisk.si/apple-touch-icon.png">');
+    }
+    const icon = await s.get('/apple-touch-icon.png');
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get('content-type')).toContain('image/png');
+    for (const path of ['/example', '/p/nope']) {
+      const html = await (await s.get(path)).text();
+      expect(html).not.toContain('property="og:url"');
+      expect(html).not.toContain('property="og:image"');
+    }
+  });
+
   test('/next and its sub-paths redirect to the same page at /', async () => {
     const s = setup();
     for (const [from, to] of [['/next', '/'], ['/next/example', '/example'], ['/next/p/0123456789ab', '/p/0123456789ab']]) {

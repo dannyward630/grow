@@ -121,7 +121,7 @@ async function route(req, env, deps = {}) {
     if (lp === '/') {
       // A link with ?url= only fills the box: a plan costs a model call, so a person presses the button.
       // A filled-in or tracked link is never indexed: the page says so in a meta tag and, for crawlers that read only headers, here.
-      const body = nextPage({ prefill: httpUrl(url.searchParams.get('url')), index: !url.search, lang });
+      const body = nextPage({ prefill: httpUrl(url.searchParams.get('url')), index: !url.search, shareHome: true, lang });
       const head = req.method === 'HEAD';
       if (url.search) return nextHtml(head ? null : body, { 'x-robots-tag': 'noindex, nofollow' });
 

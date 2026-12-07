@@ -21,7 +21,7 @@ export function nextAsset(path) {
 }
 
 // The page shell: meta for people who share a link, the Flisk bar, then the app. No sign-in and no session is asked for here.
-export function nextPage({ planId = '', prefill = '', share = null, index = false, bare = false, lang = 'en' } = {}) {
+export function nextPage({ planId = '', prefill = '', share = null, index = false, bare = false, lang = 'en', shareHome = false } = {}) {
   const S = SHELL[lang] || SHELL.en;
   const title = bare ? S.cabinet : share ? S.planFor(share.host) : S.title;
   const desc = share ? (share.summary || S.planDesc) : S.desc;
@@ -33,7 +33,7 @@ export function nextPage({ planId = '', prefill = '', share = null, index = fals
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${OG_LOCALE[lang] ? `<meta property="og:locale" content="${OG_LOCALE[lang]}">` : ''}<meta name="twitter:card" content="summary">
-${index ? '' : '<meta name="robots" content="noindex, nofollow">'}<link rel="canonical" href="${canonical}">${index && home ? hreflangLinks() : ''}
+${index ? '' : '<meta name="robots" content="noindex, nofollow">'}<link rel="canonical" href="${canonical}">${index && home ? hreflangLinks() : ''}${shareHome ? `<meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/apple-touch-icon.png">` : ''}
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="${NEXT_CSS_PATH}">
 <script defer data-domain="grow.flisk.si" src="https://flisk.sh/a.js"></script></head><body>
